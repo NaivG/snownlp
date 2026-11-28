@@ -24,18 +24,27 @@ class SnowNLP {
   /// Built on first access. Most callers only need `sentiments` / `summary`
   /// / `keywords`, which do not touch BM25; constructing the term-frequency
   /// index eagerly used to scan the whole document for nothing.
-  late final BM25 bm25 = BM25([doc]);
+  ///
+  /// Pass the raw string (not `[doc]`) to match Python's `BM25(doc)`:
+  /// snownlp then indexes one "document" per character.
+  late final BM25 bm25 = BM25(doc);
   List<String>? _words;
   List<String>? _sentences;
 
   /// Document split into sentences on `，。？！；` and newlines.
   List<String> get sentences => _sentences ??= getSentences(doc);
 
-  /// Term-frequency maps (one per document). For a single-document
-  /// `SnowNLP` this is a list with one element.
+  /// Term-frequency maps (one per corpus document).
+  ///
+  /// Because snownlp builds BM25 from the raw string, there is one map per
+  /// character of [doc], each mapping that character to 1.
   List<Map<String, int>> get tf => bm25.f;
 
-  /// Inverse-document-frequency map (single doc → can be ≤ 0).
+  /// Inverse-document-frequency map, keyed by character.
+  ///
+  /// `idf[c] = log((D - df + 0.5) / (df + 0.5))`, where `D` is the number
+  /// of characters in [doc] and `df` is the occurrence count of `c`.
+  /// Repeated characters can therefore produce negative values.
   Map<String, double> get idf => bm25.idf;
 
   /// Tokenised document via the CBGM character-based generative model.
@@ -56,9 +65,13 @@ class SnowNLP {
     return [for (var i = 0; i < ws.length; i++) (ws[i], tagSeq[i])];
   }
 
-  /// BM25 similarity between `doc` and every string in `other`.
-  /// `other` is a list of pre-tokenised documents.
-  List<double> sim(List<String> other) => bm25.simall(other);
+  /// BM25 similarity between [doc] and [other], mirroring Python's
+  /// `SnowNLP.sim`.
+  ///
+  /// [other] may be a [String] (iterated by code point) or a
+  /// `List<String>` of already-tokenised characters. The result has one
+  /// score per character of [doc], matching snownlp's character index.
+  List<double> sim(Object other) => bm25.simall(other);
 
   /// Top `limit` sentences chosen by TextRank over the segmented document.
   Future<List<String>> summary({int limit = 5}) async {

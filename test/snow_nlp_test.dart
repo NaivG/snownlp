@@ -24,10 +24,28 @@ void main() {
       expect(pairs.first.$1, '我');
     });
 
-    test('sim returns one score (BM25 vs. the original doc)', () {
+    test('tf/idf/sim mirror Python character indexing', () {
+      // Python: SnowNLP('今天天气真好'); s.tf has one entry per character,
+      // s.sim('明天天气也很好') is scored against each character position.
       final s = SnowNLP('今天天气真好');
-      final scores = s.sim(['明天天气也很好']);
-      expect(scores.length, 1);
+      expect(s.tf, [
+        {'今': 1},
+        {'天': 1},
+        {'天': 1},
+        {'气': 1},
+        {'真': 1},
+        {'好': 1},
+      ]);
+      expect(s.idf['今'], closeTo(1.2992829841302609, 1e-12));
+      expect(s.idf['天'], closeTo(0.5877866649021191, 1e-12));
+      expect(s.sim('明天天气也很好'), [
+        0,
+        closeTo(1.1755733298042381, 1e-12),
+        closeTo(1.1755733298042381, 1e-12),
+        closeTo(1.2992829841302609, 1e-12),
+        0,
+        closeTo(1.2992829841302609, 1e-12),
+      ]);
     });
 
     test('summary returns up to limit sentences from the doc', () async {

@@ -1,18 +1,46 @@
 import 'dart:math' as math;
 
+/// Splits [text] into Unicode code points.
+///
+/// `String.split('')` would split UTF-16 surrogate pairs in half and count
+/// an astral character (e.g. an emoji) as two tokens.
+List<String> _codePoints(String text) => [
+  for (final rune in text.runes) String.fromCharCode(rune),
+];
+
+/// Normalises a BM25 query to a token list. Python accepts either a string
+/// (iterated by code point) or a sequence of tokens.
+List<String> _tokens(Object doc) =>
+    doc is String ? _codePoints(doc) : (doc as List).cast<String>();
+
 /// BM25 (Robertson, Walker, et al.) — used by snownlp's TextRank to build
 /// sentence-similarity edges. Defaults match snownlp: `k1 = 1.5`, `b = 0.75`.
 class BM25 {
+  /// Build an index from [docsOrString].
+  ///
+  /// * A [String] is treated exactly like Python's `BM25(doc)`: each
+  ///   character becomes its own one-token document. snownlp's
+  ///   `SnowNLP.__init__` passes the raw document string, so its `tf`,
+  ///   `idf`, and `sim` all operate on characters.
+  /// * A `List<List<String>>` is a pre-tokenised corpus.
+  /// * A `List<String>` is a corpus of strings; each string is split into
+  ///   characters, as Python would do when iterating it.
   BM25(Object docsOrString, {this.k1 = 1.5, this.b = 0.75}) {
-    // snownlp passes a Python string here, which iterates as characters.
-    // Normalise to a `List<List<String>>` for typed access downstream.
     final List<List<String>> docs;
     if (docsOrString is String) {
-      docs = [docsOrString.split('')];
+      docs = [
+        for (final char in _codePoints(docsOrString)) [char],
+      ];
     } else if (docsOrString is List<List<String>>) {
       docs = docsOrString;
     } else {
-      docs = [(docsOrString as List).cast<String>()];
+      docs = [
+        for (final doc in docsOrString as List)
+          if (doc is String)
+            [for (final char in _codePoints(doc)) char]
+          else
+            (doc as List).cast<String>(),
+      ];
     }
     this.docs = docs;
     final n = docs.length;
@@ -48,12 +76,16 @@ class BM25 {
   double k1;
   double b;
 
-  /// BM25 score of `doc` against the `index`-th document in the corpus.
-  double sim(List<String> doc, int index) {
+  /// BM25 score of [doc] against the `index`-th document in the corpus.
+  ///
+  /// [doc] may be a [String] (iterated by code point, like Python) or a
+  /// pre-tokenised `List<String>`.
+  double sim(Object doc, int index) {
+    final words = _tokens(doc);
     final fI = f[index];
     final dlen = docs[index].length;
     var score = 0.0;
-    for (final word in doc) {
+    for (final word in words) {
       final c = fI[word];
       if (c == null || c == 0) continue;
       final w = idf[word] ?? 0;
@@ -62,7 +94,12 @@ class BM25 {
     return score;
   }
 
-  /// BM25 score of `doc` against every document in the corpus.
-  List<double> simall(List<String> doc) =>
-      [for (var i = 0; i < D; i++) sim(doc, i)];
+  /// BM25 score of [doc] against every document in the corpus.
+  ///
+  /// For an index built from a string there is one corpus document per
+  /// character, so the result has one score per character of that string.
+  List<double> simall(Object doc) {
+    final words = _tokens(doc);
+    return [for (var i = 0; i < D; i++) sim(words, i)];
+  }
 }

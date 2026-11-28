@@ -1,6 +1,6 @@
 name: snownlp
 description: A Simplified Chinese NLP library for Dart — segmentation, POS tagging, sentiment (Naive Bayes), BM25 similarity, TextRank summary/keywords, traditional→simplified conversion, and pinyin. Port of snownlp.
-version: 1.2.0
+version: 1.3.0
 repository: https://github.com/NaivG/snownlp
 homepage: https://github.com/NaivG/snownlp
 issue_tracker: https://github.com/NaivG/snownlp/issues

@@ -1,5 +1,45 @@
 # Changelog
 
+## 1.3.0
+
+- **BM25 string semantics now match Python snownlp.** `BM25(doc)` and
+  `SnowNLP.bm25` treat each Unicode code point as its own one-token
+  document, instead of wrapping the whole document as a single token.
+  `SnowNLP.tf`, `SnowNLP.idf`, and `SnowNLP.sim()` therefore return the
+  same character-level values as the Python implementation.
+  `sim()` / `simall()` accept either a `String` query (iterated by code
+  point) or an already-tokenised `List<String>`.
+- **Segmentation decoding now matches Python snownlp exactly.** The
+  character-based generative model serialises the padding state as
+  `'\x01BOS'` (the `('', 'BOS')` pair) instead of the bare `BOS` tag, so
+  initial transitions use the same keys as snownlp. The final state is
+  also chosen by keeping the first state on ties, mirroring Python's
+  `max()` semantics instead of keeping the last. Regression coverage was
+  added in `test/character_model_test.dart`.
+- **Performance and memory pass across every module.**
+  - `bayes`: the softmax in `classify` is now a single O(K) pass instead
+    of O(K²), and `fromDecoded` no longer copies `MapEntry` objects.
+  - `character_model`: Viterbi decoding uses `Float64List`/`Int32List`
+    with backpointers instead of copying the full tag list each step;
+    `seg()` builds output with `substring`.
+  - `tnt`: beam-search states live in typed arrays, with tag indices and
+    the EOS bonus precomputed to remove per-transition list copies.
+  - `textrank`: `KeywordTextRank` builds edges with a sliding window,
+    fixed-length arrays are preallocated, and ratios are cached while
+    sorting.
+  - `sentences`: capturing-group detection is cached with `Expando`, and
+    `getSentences` uses `String.split` when no groups exist.
+  - `frequency`: `get`/`freq` now share a single map lookup.
+  - `trie`: `find` avoids the `containsKey` + `[]` double lookup.
+  - `binary_format`: payload and UTF-8 reads use `sublistView` to avoid
+    copying, and `_unzip` reuses the `GZipCodec` `Uint8List`.
+  - `snow_nlp`: the BM25 index is now a `late final` built on demand.
+  - `summary`/`words_merge`: `_countOccurrences` uses `indexOf` instead
+    of repeated `substring` comparisons.
+  - `pinyin`/`segmenter`: regexes are hoisted to module-level constants.
+  - `zh`: `transfer` collapses to a single `join`.
+  - `asset_loader_io`: `readAsBytes` is now properly awaited.
+
 ## 1.2.0
 
 - **First-class Flutter assets support.** Added
