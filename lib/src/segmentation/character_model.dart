@@ -21,6 +21,13 @@ class CharacterBasedGenerativeModel {
   NormalProb bi = NormalProb();
   NormalProb tri = NormalProb();
 
+  /// Serialized key of the padding token `('', 'BOS')`.
+  ///
+  /// snownlp seeds its decoder with two of these, so a transition from the
+  /// initial state uses both components. The empty word is part of the key
+  /// (`\x01BOS`), not just `BOS`.
+  static const String _bosKey = '\x01BOS';
+
   static double _div(num v1, num v2) => v2 == 0 ? 0 : v1.toDouble() / v2.toDouble();
 
   /// Run the viterbi-style decoder on a sentence (a list of characters).
@@ -50,12 +57,14 @@ class CharacterBasedGenerativeModel {
     var notFound = total == 0 || !unigrams.any((c) => c != 0);
 
     // State layout after character 0: slot == tag index. The first component
-    // of a state key is the literal `BOS` for this step (matching snownlp's
-    // two-element initial state).
+    // of a state key is the second `('', 'BOS')` pair for this step, matching
+    // snownlp's two-element initial state.
     var scores = Float64List(stateCount);
     var order = <int>[];
     for (var k = 0; k < tagCount; k++) {
-      scores[k] = notFound ? 0.0 : _logProbCounts('', 'BOS', keys[k]);
+      scores[k] = notFound
+          ? 0.0
+          : _logProbCounts(_bosKey, _bosKey, keys[k]);
       order.add(k);
     }
 
@@ -82,7 +91,7 @@ class CharacterBasedGenerativeModel {
           }
         }
         for (var i = 0; i < tagCount; i++) {
-          final s1 = t == 1 ? 'BOS' : prevPrevKeys[i];
+          final s1 = t == 1 ? _bosKey : prevPrevKeys[i];
           for (var j = 0; j < tagCount; j++) {
             final denominator =
                 (bi.d['$s1\x01${prevKeys[j]}'] ?? bi.none).toDouble();
@@ -150,12 +159,12 @@ class CharacterBasedGenerativeModel {
       prevUnigrams = unigrams;
     }
 
-    // `List.reduce((a, b) => a.$2 > b.$2 ? a : b)` keeps the LAST element on
-    // ties (and when a comparison is false/NaN); mirror that exactly.
+    // Python's `max(now, key=lambda x: x[1])` keeps the FIRST state on ties
+    // (and when comparisons are false/NaN); mirror that exactly.
     var bestSlot = order.first;
     var bestScore = scores[bestSlot];
     for (final slot in order) {
-      if (!(bestScore > scores[slot])) {
+      if (scores[slot] > bestScore) {
         bestScore = scores[slot];
         bestSlot = slot;
       }
