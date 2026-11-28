@@ -15,15 +15,18 @@ abstract class BaseProb {
 
   /// Returns `(found, count)` where `count` is `none` if the key was missing.
   ({bool found, num value}) get(String key) {
-    if (!exists(key)) return (found: false, value: none);
-    return (found: true, value: d[key]!);
+    final value = d[key];
+    if (value == null) return (found: false, value: none);
+    return (found: true, value: value);
   }
 
   /// `freq(key) = count(key) / total`. Returns 0 for unknown keys.
   double freq(String key) {
     if (total == 0) return 0;
-    final g = get(key);
-    return g.value.toDouble() / total.toDouble();
+    // Single map lookup and no record allocation: this is called once per
+    // transition in the labelers, so the saved work is measurable.
+    final value = d[key];
+    return (value ?? none).toDouble() / total.toDouble();
   }
 
   Iterable<String> samples() => d.keys;

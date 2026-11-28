@@ -44,6 +44,8 @@ class BinaryFormat {
   /// Validates the 16-byte header of [bytes] against [expectedType] and
   /// returns the gzipped payload. [source] is a human-readable name used
   /// purely for error messages (a file path, an asset key, etc.).
+  ///
+  /// The result is a view over [bytes] (no copy); callers must not mutate it.
   static Uint8List readPayloadFromBytes(
     Uint8List bytes,
     int expectedType, {
@@ -74,7 +76,7 @@ class BinaryFormat {
         '(${expectedType.toRadixString(16)})',
       );
     }
-    return bytes.sublist(16);
+    return Uint8List.sublistView(bytes, 16);
   }
 
   /// Reads a `.bin` file from disk, validates the 16-byte header against
@@ -528,8 +530,9 @@ class BinaryFormat {
   // ---------------------------------------------------------------------------
 
   static ByteData _unzip(Uint8List gzipped) {
-    final raw = Uint8List.fromList(GZipCodec().decode(gzipped));
-    return ByteData.view(raw.buffer, raw.offsetInBytes, raw.length);
+    final decoded = GZipCodec().decode(gzipped);
+    final raw = decoded is Uint8List ? decoded : Uint8List.fromList(decoded);
+    return ByteData.view(raw.buffer, raw.offsetInBytes, raw.lengthInBytes);
   }
 
   static Uint8List _gzip(Uint8List raw) =>
@@ -605,10 +608,12 @@ class BinaryFormat {
   /// Decodes `byteLen` UTF-8 bytes starting at [offset] into a [String].
   /// Invalid sequences are replaced with U+FFFD.
   static String _readUtf8(ByteData view, int offset, int byteLen) {
-    final bytes = Uint8List(byteLen);
-    for (var i = 0; i < byteLen; i++) {
-      bytes[i] = view.getUint8(offset + i);
-    }
+    final start = offset + view.offsetInBytes;
+    final bytes = Uint8List.sublistView(
+      view.buffer.asUint8List(),
+      start,
+      start + byteLen,
+    );
     return utf8.decode(bytes, allowMalformed: true);
   }
 }

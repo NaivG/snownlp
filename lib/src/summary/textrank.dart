@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import '../sim/bm25.dart';
 
 /// Sentence-level TextRank (Mihalcea & Tarau, 2004) with BM25 edge weights.
@@ -31,7 +29,7 @@ class TextRank {
       weightSum.add(_sum(scores) - scores[cnt]);
     }
     for (var iter = 0; iter < maxIter; iter++) {
-      final m = <double>[];
+      final m = List<double>.filled(D, 0.0);
       var maxDiff = 0.0;
       for (var i = 0; i < D; i++) {
         var s = 1 - d;
@@ -39,10 +37,9 @@ class TextRank {
           if (j == i || weightSum[j] == 0) continue;
           s += d * weight[j][i] / weightSum[j] * vertex[j];
         }
-        m.add(s);
-        if ((s - vertex[i]).abs() > maxDiff) {
-          maxDiff = (s - vertex[i]).abs();
-        }
+        m[i] = s;
+        final diff = (s - vertex[i]).abs();
+        if (diff > maxDiff) maxDiff = diff;
       }
       vertex = m;
       if (maxDiff <= minDiff) break;
@@ -81,46 +78,52 @@ class KeywordTextRank {
 
   void solve() {
     for (final doc in docs) {
-      final que = <String>[];
-      for (final word in doc) {
+      for (var i = 0; i < doc.length; i++) {
+        final word = doc[i];
         words.putIfAbsent(word, () => <String>{});
         vertex.putIfAbsent(word, () => 1.0);
-        que.add(word);
-        if (que.length > 5) que.removeAt(0);
-        for (final w1 in que) {
-          for (final w2 in que) {
-            if (w1 == w2) continue;
-            words[w1]!.add(w2);
-            words[w2]!.add(w1);
-          }
+        // Window of 5: link the new word with the up-to-4 preceding words.
+        // Adding both directions once here is equivalent to the reference's
+        // nested queue loops, which re-added the same pairs repeatedly.
+        final start = i > 4 ? i - 4 : 0;
+        for (var j = start; j < i; j++) {
+          final other = doc[j];
+          if (other == word) continue;
+          words[word]!.add(other);
+          words[other]!.add(word);
         }
       }
     }
     for (var iter = 0; iter < maxIter; iter++) {
       final m = <String, double>{};
       var maxDiff = 0.0;
-      // Order: words with neighbours first, then by score / neighbour count.
-      final ordered = vertex.entries
-          .where((e) => words[e.key]!.isNotEmpty)
-          .toList()
-        ..sort((a, b) {
-          final ra = a.value / math.max(1, words[a.key]!.length);
-          final rb = b.value / math.max(1, words[b.key]!.length);
-          return ra.compareTo(rb);
-        });
-      for (final entry in ordered) {
-        final k = entry.key;
-        for (final j in words[k]!) {
+      // Preserve the reference's accumulation order (score / neighbour count,
+      // ascending) because it affects the last bits of the floating-point
+      // sums. The ratio is computed once per word instead of twice per sort
+      // comparison.
+      final ordered = <(double, MapEntry<String, double>)>[];
+      for (final entry in vertex.entries) {
+        final neighbours = words[entry.key]!.length;
+        if (neighbours == 0) continue;
+        ordered.add((entry.value / neighbours, entry));
+      }
+      ordered.sort((a, b) => a.$1.compareTo(b.$1));
+      for (final item in ordered) {
+        final k = item.$2.key;
+        final neighbours = words[k]!;
+        final share = d / neighbours.length * item.$2.value;
+        for (final j in neighbours) {
           if (k == j) continue;
-          m.putIfAbsent(j, () => 1 - d);
-          m[j] = m[j]! + d / words[k]!.length * vertex[k]!;
+          final prev = m[j];
+          m[j] = (prev ?? (1 - d)) + share;
         }
       }
       for (final k in vertex.keys) {
-        if (m.containsKey(k) && vertex.containsKey(k)) {
-          if ((m[k]! - vertex[k]!).abs() > maxDiff) {
-            maxDiff = (m[k]! - vertex[k]!).abs();
-          }
+        final previous = vertex[k]!;
+        final updated = m[k];
+        if (updated != null) {
+          final diff = (updated - previous).abs();
+          if (diff > maxDiff) maxDiff = diff;
         }
       }
       vertex = m;

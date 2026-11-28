@@ -46,11 +46,16 @@ bool _hasCapturingGroup(RegExp re) {
   return false;
 }
 
+/// Cache for [_hasCapturingGroup] so the pattern is only scanned once per
+/// [RegExp] instance. An [Expando] keys on identity, so two regexes with the
+/// same source but different flags cannot collide.
+final Expando<bool> _captureCache = Expando<bool>();
+
 /// Splits a string on a regex. When the regex has capturing groups, the
 /// matched substrings are preserved in the output (Python `re.split`
 /// semantics). Otherwise the matches are discarded like `String.split`.
 List<String> splitKeeping(RegExp re, String s) {
-  final keep = _hasCapturingGroup(re);
+  final keep = _captureCache[re] ??= _hasCapturingGroup(re);
   final parts = <String>[];
   var last = 0;
   for (final m in re.allMatches(s)) {
@@ -66,10 +71,10 @@ List<String> splitKeeping(RegExp re, String s) {
 /// snownlp's `normal.get_sentences` uses.
 List<String> getSentences(String doc) {
   final sentences = <String>[];
-  for (final line in splitKeeping(_lineBreak, doc)) {
+  for (final line in doc.split(_lineBreak)) {
     final trimmed = line.trim();
     if (trimmed.isEmpty) continue;
-    for (final sent in splitKeeping(_delimiter, trimmed)) {
+    for (final sent in trimmed.split(_delimiter)) {
       final t = sent.trim();
       if (t.isNotEmpty) sentences.add(t);
     }
@@ -78,4 +83,4 @@ List<String> getSentences(String doc) {
 }
 
 /// True if `s` is a run of Han characters (matches `re_zh`).
-bool isChinese(String s) => reZh.hasMatch(s) && reZh.matchAsPrefix(s) != null;
+bool isChinese(String s) => reZh.matchAsPrefix(s) != null;

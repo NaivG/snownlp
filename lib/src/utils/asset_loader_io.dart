@@ -55,7 +55,7 @@ class IoAssetLoader implements AssetLoader {
       if (resolved != null) {
         final file = File.fromUri(resolved);
         if (await file.exists()) {
-          return file.readAsBytes();
+          return await file.readAsBytes();
         }
       }
     } on UnsupportedError {

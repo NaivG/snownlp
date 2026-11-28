@@ -1,6 +1,8 @@
 import '../normal/sentences.dart';
 import 'character_model.dart';
 
+final RegExp _whitespace = RegExp(r'\s+');
+
 /// Public Seg wrapper. Mirrors `snownlp.seg.__init__.seg` — Chinese
 /// character runs are decoded by :class:`CharacterBasedGenerativeModel`;
 /// non-Chinese runs are split on whitespace.
@@ -32,7 +34,7 @@ class Seg {
       if (isChinese(t)) {
         out.addAll(model.seg(t));
       } else {
-        for (final w in t.split(RegExp(r'\s+'))) {
+        for (final w in t.split(_whitespace)) {
           final wt = w.trim();
           if (wt.isNotEmpty) out.add(wt);
         }

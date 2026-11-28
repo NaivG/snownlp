@@ -24,15 +24,7 @@ class Zh2Hans {
 
   final Trie _trie;
 
-  String transfer(String sentence) {
-    final out = <String>[];
-    for (final piece in _trie.translate(sentence)) {
-      if (piece is String) {
-        out.add(piece);
-      }
-    }
-    return out.join();
-  }
+  String transfer(String sentence) => _trie.translate(sentence).join();
 }
 
 Zh2Hans? _shared;

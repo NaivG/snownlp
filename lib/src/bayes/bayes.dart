@@ -38,31 +38,34 @@ class Bayes {
   /// softmax of the log-posteriors. The max-subtraction trick keeps the
   /// exp() safe from overflow (Python's `try/except OverflowError`).
   ({String label, double probability}) classify(List<String> x) {
-    final tmp = <String, double>{};
+    final logTotal = math.log(total.toDouble());
+
+    // Score each class once. The original computed a full softmax for every
+    // class (O(K²) exp() calls); taking the max in the same pass gives the
+    // identical result with a single O(K) normalisation.
+    var bestLabel = d.keys.first;
+    var bestScore = double.negativeInfinity;
+    final classScores = <String, double>{};
     for (final k in d.keys) {
       final p = d[k]!;
-      var v = math.log(p.getsum().toDouble()) - math.log(total.toDouble());
+      var v = math.log(p.getsum().toDouble()) - logTotal;
       for (final word in x) {
         v += math.log(p.freq(word));
       }
-      tmp[k] = v;
-    }
-
-    var bestLabel = d.keys.first;
-    var bestProb = 0.0;
-    for (final k in d.keys) {
-      var sum = 0.0;
-      for (final otherK in d.keys) {
-        // exp() returns +inf on overflow; 1/inf -> 0.0 keeps semantics.
-        sum += math.exp(tmp[otherK]! - tmp[k]!);
-      }
-      final prob = sum == double.infinity ? 0.0 : 1.0 / sum;
-      if (prob > bestProb) {
-        bestProb = prob;
+      classScores[k] = v;
+      // Strict `>` keeps the first class on ties, like the original loop.
+      if (v > bestScore) {
+        bestScore = v;
         bestLabel = k;
       }
     }
-    return (label: bestLabel, probability: bestProb);
+
+    var sum = 0.0;
+    for (final v in classScores.values) {
+      sum += math.exp(v - bestScore);
+    }
+    final probability = sum == double.infinity ? 0.0 : 1.0 / sum;
+    return (label: bestLabel, probability: probability);
   }
 
   /// Build from a decoded [SentimentData] payload.
@@ -73,7 +76,7 @@ class Bayes {
       final p = AddOneProb();
       p.total = entry.value.total;
       p.none = entry.value.none;
-      p.d = entry.value.d.map((k, v) => MapEntry(k, v));
+      p.d = entry.value.d;
       out.d[entry.key] = p;
     }
     return out;

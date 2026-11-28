@@ -1,3 +1,18 @@
+/// Number of (possibly overlapping) occurrences of [needle] in [haystack].
+/// `indexOf` lets the VM scan in native code instead of allocating a
+/// `substring` for every candidate position.
+int _countOccurrences(String haystack, String needle) {
+  if (needle.isEmpty) return 0;
+  var count = 0;
+  var start = 0;
+  while (true) {
+    final i = haystack.indexOf(needle, start);
+    if (i < 0) return count;
+    count++;
+    start = i + 1;
+  }
+}
+
 /// Bigram-frequency merger. When two keywords frequently co-occur
 /// adjacent in `doc`, they are concatenated into a single keyword.
 /// Mirrors `snownlp.summary.words_merge.SimpleMerge`.
@@ -16,17 +31,9 @@ class SimpleMerge {
       trans[w] = '';
     }
     for (final w1 in words) {
-      var cw = 0;
-      final lw = w1.length;
-      for (var i = 0; i + lw <= doc.length; i++) {
-        if (w1 == doc.substring(i, i + lw)) cw++;
-      }
+      final cw = _countOccurrences(doc, w1);
       for (final w2 in words) {
-        var cnt = 0;
-        final l2 = w1.length + w2.length;
-        for (var i = 0; i + l2 <= doc.length; i++) {
-          if (w1 + w2 == doc.substring(i, i + l2)) cnt++;
-        }
+        final cnt = _countOccurrences(doc, w1 + w2);
         if (cw < cnt * 2) {
           trans[w1] = w2;
           break;

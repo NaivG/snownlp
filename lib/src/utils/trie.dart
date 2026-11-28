@@ -15,23 +15,24 @@ class Trie {
   /// Walks the trie from `text[start]` collecting the longest match found.
   /// Returns `null` if no entry starts at `start`.
   ({String matched, dynamic value})? find(String text, [int start = 0]) {
-    var now = _root;
-    var n = text.length;
-    ({String matched, dynamic value})? ret;
+    var node = _root;
     var pos = start;
+    var end = -1;
+    dynamic value;
+    final n = text.length;
     while (pos < n) {
-      final ch = text[pos];
-      if (!now.containsKey(ch)) {
-        return ret;
-      }
-      now = now[ch] as Map<String, dynamic>;
-      final v = now['value'];
+      final child = node[text[pos]];
+      if (child is! Map<String, dynamic>) break;
+      node = child;
+      final v = node['value'];
       if (v != null) {
-        ret = (matched: text.substring(start, pos + 1), value: v);
+        end = pos + 1;
+        value = v;
       }
       pos++;
     }
-    return ret;
+    if (end < 0) return null;
+    return (matched: text.substring(start, end), value: value);
   }
 
   /// Translate `text` greedily from left to right. If `withNotFound` is true
@@ -41,14 +42,11 @@ class Trie {
     var pos = 0;
     final n = text.length;
     while (pos < n) {
-      var now = _root;
-      if (now.containsKey(text[pos])) {
-        final tmp = find(text, pos);
-        if (tmp != null) {
-          out.add(tmp.value);
-          pos += tmp.matched.length;
-          continue;
-        }
+      final found = find(text, pos);
+      if (found != null) {
+        out.add(found.value);
+        pos += found.matched.length;
+        continue;
       }
       if (withNotFound) {
         out.add(text[pos]);

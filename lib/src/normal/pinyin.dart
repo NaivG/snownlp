@@ -3,6 +3,8 @@ import '../utils/binary_format.dart';
 import '../utils/trie.dart';
 import 'sentences.dart';
 
+final RegExp _whitespace = RegExp(r'\s+');
+
 /// Pinyin lookup. Loads `pinyin.bin` (56k entries) into a :class:`Trie`
 /// and emits all readings for each Han character run.
 class PinYin {
@@ -62,7 +64,7 @@ Future<List<String>> getPinyin(String sentence) async {
     if (isChinese(t)) {
       ret.addAll(pinyin.get(t));
     } else {
-      for (final w in t.split(RegExp(r'\s+'))) {
+      for (final w in t.split(_whitespace)) {
         final wt = w.trim();
         if (wt.isNotEmpty) ret.add(wt);
       }

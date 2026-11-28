@@ -17,10 +17,14 @@ import 'tag/tnt.dart' as tnt_mod;
 /// which is async in both the default [IoAssetLoader] and the Flutter
 /// [FlutterAssetLoader] path.
 class SnowNLP {
-  SnowNLP(this.doc) : bm25 = BM25([doc]);
+  SnowNLP(this.doc);
 
   final String doc;
-  final BM25 bm25;
+
+  /// Built on first access. Most callers only need `sentiments` / `summary`
+  /// / `keywords`, which do not touch BM25; constructing the term-frequency
+  /// index eagerly used to scan the whole document for nothing.
+  late final BM25 bm25 = BM25([doc]);
   List<String>? _words;
   List<String>? _sentences;
 
